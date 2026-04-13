@@ -1,0 +1,157 @@
+# Daytona Environment Feature Development
+
+**
+이 파일에는 개발 feature에 대한 목표와 구체적인 task 정의, 배경지식, 트러블슈팅 등 개발 진행 상황 전반을 기록하는 문서입니다.
+세션이 다시 시작되어도 context를 잃지 않고 task를 속행할 수 있도록 진행상황과 배경지식에 업데이트 사항이 있을 때마다 이 문서를 업데이트 해야 합니다.
+진행상황은 모두 빠짐없이 기록되도록 합니다.
+진행 과정 중 발견되는 새로운 업데이트 내역이 기존 진행 상황과 충돌할 수 있기 때문에 발견시간 혹은 기록 시간을 반드시 남기고,
+기존 내역과 충돌하는 부분에 대해 부연설명을 달아줍니다.
+**
+
+## 목표
+mini-swe-agent에 swerex의 `DaytonaDeployment`를 활용한 `SwerexDaytonaEnvironment` 추가
+
+## 환경 정보
+- **Daytona Server**: v0.136.0 (Self-hosted)
+- **Daytona Client SDK**: v0.136.0
+- **swerex**: git submodule (수정 가능)
+- **LLM**: 로컬 Docker litellm 서버 (포트 5006)
+- **모델**: `gauss2-37b`
+
+## 환경변수
+```
+DAYTONA_API_URL="http://localhost:3000/api"
+DAYTONA_API_KEY="dtn_..."
+```
+
+## 진행상황
+
+### Phase 1: 환경 구축
+- [x] `.clinerules` 파일 생성
+- [x] SWE-ReX git submodule 추가
+- [x] Daytona git submodule 추가 (v0.136.0)
+- [x] swerex editable install
+- [x] daytona-sdk v0.136.0 설치
+
+### Phase 2: 분석
+- [x] daytona v0.136.0 API 분석
+- [x] swerex와 daytona API 차이점 분석
+
+### Phase 3: swerex 수정
+- [x] `DaytonaDeploymentConfig`에 `api_url` 추가
+- [x] `DaytonaDeployment._init_daytona()` 수정
+
+### Phase 4: mini-swe-agent 구현
+- [x] `swerex_daytona.py` 생성
+- [x] `__init__.py`에 등록
+
+### Phase 5: 검증
+- [ ] 단위 테스트 (Mock)
+- [x] 통합 테스트 (실제 서버) - 실행 중
+- [ ] mini CLI 동작 확인
+
+## 발견사항 및 업데이트
+
+### 2026-04-10 (갱신)
+- swerex의 `DaytonaDeployment`는 `target` 필드로 region(us, eu 등) 지정
+- Self-hosted URL 지원을 위해 `api_url` 필드 추가 필요
+- daytona-sdk v0.136.0과 swerex v1.4.0 간 API 차이 가능성 있음
+
+### 2026-04-10 (계획 수정)
+**계획 변경 사유:**
+swerex repo의 마지막 릴리즈(v1.4.0, 25년 8월)가 나온 지 시간이 꽤 되었기 때문에,
+swerex가 daytona에서 잘 실행되는지를 먼저 확인하는 게 우선임.
+그렇지 않고 mini-swe-agent가 잘 돌아가는지를 한 번에 검증하려고 하면
+문제가 발생했을 때 swerex 문제인지 SwerexDaytonaEnvironment 문제인지 구별하기 어려움.
+
+**수정된 계획:**
+1. swerex + daytona 동작을 먼저 확인 (DaytonaDeployment 직접 테스트)
+2. 그 뒤에 SwerexDaytonaEnvironment 개발과 검증 진행
+
+### Phase 5: 검증 (수정됨)
+- [x] swerex DaytonaDeployment 직접 테스트 (우선) - 504 Gateway Timeout 에러 발생
+- [ ] 에러 원인 분석 및 수정
+- [ ] 단위 테스트 (Mock)
+- [ ] 통합 테스트 (실제 서버)
+- [ ] mini CLI 동작 확인
+
+### 2026-04-10 (테스트 결과)
+**DaytonaDeployment 테스트 결과:**
+- ✅ Daytona sandbox 생성 성공: `f754be68-7ba1-4c01-8853-85c3f445c193`
+- ❌ SWE Rex 서버 시작 실패: `504 Gateway Time-out`
+
+**에러 분석:**
+- `execute_session_command` 호출 시 nginx 게이트웨이에서 504 에러 발생
+- 원인 추정: swerex의 `_get_command()`가 생성하는 명령이 너무 복잡/길어서 타임아웃
+- 명령 구조: `timeout 900s bash -c 'swerex-server ... || ( apt-get update -y && apt-get install pipx -y && ... )'`
+
+**다음 단계:**
+1. `_get_command()` 간소화 검토
+2. 혹은 이미지에 swerex 미리 설치된 이미지 사용
+
+### 2026-04-13 (계획 재수정)
+**계획 변경 사유:**
+remote daytona 서버에서 504 타임아웃 문제가 발생하여, 로컬 docker compose로 배포한 daytona를 사용하기로 결정.
+
+**새로운 계획:**
+1. 로컬 머신에 docker compose로 배포한 daytona 사용 (http://localhost:3000/api)
+2. runner 서버 내부에 접속하여 샌드박스 컨테이너 확인 가능 (docker-in-docker)
+3. 샌드박스 내부에서 swerex 서버 실행이 정상적으로 되는지부터 확인
+4. 정상 동작 확인 후 DaytonaDeployment, SwerexDaytonaEnvironment 순차 검증
+
+### Phase 5: 검증 (2026-04-13 재수정)
+- [x] 로컬 Daytona 환경 확인 (docker compose 실행 확인)
+- [x] 샌드박스 내부 swerex 서버 실행 테스트 (runner 서버 접속)
+- [ ] DaytonaDeployment 테스트 (로컬) - Proxy 인증 문제
+- [ ] SwerexDaytonaEnvironment 통합 테스트
+- [ ] mini CLI 동작 확인
+
+### 2026-04-13 (테스트 진행 상황)
+**해결된 문제:**
+1. ✅ swerex 이미지 빌드 및 Registry push (registry:6000/swerex-test:latest)
+2. ✅ Daytona 샌드박스 생성 성공
+3. ✅ swerex 모듈 설치 확인
+4. ✅ swerex-remote 실행 파일 존재 확인
+5. ✅ 직접 swerex-remote 실행 시 포트 8000 정상 오픈
+
+**남은 문제:**
+- ❌ Daytona Proxy 인증 실패: Dex 서비스 연결 불가
+  - 에러: `dial tcp [::1]:5556: connect: connection refused`
+  - 원인: Proxy가 `localhost:5556`으로 Dex 연결 시도
+  - Docker 네트워크에서는 `localhost`가 컨테이너 자신을 가리킴
+  - 시도한 해결 방법: Dex issuer, Proxy OIDC_DOMAIN 변경 → Proxy 시작 실패
+  - 근본적 원인: daytona-proxy 이미지가 환경변수 없이는 시작하지 못함
+
+**수정한 파일:**
+1. `swerex/src/swerex/deployment/daytona.py`
+   - `_init_daytona()`: api_url 지원 추가
+   - `start()`: exit_code 체크 제거 (비동기 실행)
+   - `start()`: preview_url에서 url 문자열 추출 수정
+   - 디버그 로깅 추가
+
+2. `swerex/src/swerex/deployment/config.py`
+   - `DaytonaDeploymentConfig`: api_url 필드 추가
+
+3. `src/minisweagent/environments/extra/swerex_daytona.py` - 구현 완료
+4. `src/minisweagent/environments/__init__.py` - 등록 완료
+
+**생성된 파일:**
+1. `Dockerfile.swerex` - swerex 이미지 빌드용
+2. `test_swerex_daytona.py` - 통합 테스트 스크립트
+
+**다음 단계:**
+1. Daytona Proxy가 Dex와 통신할 수 있도록 설정 수정
+   - Proxy 컨테이너가 환경변수를 통해 Dex 주소를 받도록 설정
+   - 또는 host 네트워크 모드 사용 검토
+2. 인증 우회 방법 확인
+3. 테스트 재실행
+
+## 검증 명령어
+```bash
+mini -c mini.yaml \
+     --environment-class swerex_daytona \
+     -m "gauss2-37b" \
+     -t "Create hello.txt with 'Hello Daytona'" \
+     -yolo
+```
+

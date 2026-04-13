@@ -109,6 +109,9 @@ environment:
     PIP_PROGRESS_BAR: 'off'
     TQDM_DISABLE: '1'
 model:
+  model_kwargs:
+    api_base: "http://localhost:5006"
+    drop_params: true
   observation_template: |
     {%- if output.output | length < 10000 -%}
     {
@@ -143,5 +146,3 @@ model:
 
     If you want to end the task, please issue the following command: `echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT`
     without any other command.
-  model_kwargs:
-    drop_params: true

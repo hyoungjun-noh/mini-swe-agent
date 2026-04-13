@@ -1,0 +1,10 @@
+FROM python:3.11-slim
+
+# Install swerex
+RUN pip install --no-cache-dir swe-rex
+
+# Verify installation
+RUN swerex-remote --version || swerex-server --version || python -c "import swerex; print('swerex installed')"
+
+# Set default command
+CMD ["swerex-server", "--port", "8000"]
