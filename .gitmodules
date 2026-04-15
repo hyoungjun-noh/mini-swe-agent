@@ -1,6 +1,6 @@
 [submodule "swerex"]
 	path = swerex
-	url = https://github.com/SWE-agent/SWE-ReX.git
+	url = git@github.sec.samsung.net:hj-noh/swerex.git
 [submodule "daytona"]
 	path = daytona
 	url = git@github.sec.samsung.net:HyperscaleData/daytona.git

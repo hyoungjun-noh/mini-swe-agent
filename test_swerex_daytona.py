@@ -22,6 +22,8 @@ async def test_daytona_deployment():
     """Test DaytonaDeployment with self-hosted Daytona server."""
     api_url = os.getenv("DAYTONA_API_URL")
     api_key = os.getenv("DAYTONA_API_KEY")
+    # Use environment variable for image, default to python:3.11-slim for remote environments
+    image = os.getenv("DAYTONA_IMAGE", "python:3.11-slim")
 
     if not api_url or not api_key:
         print("ERROR: DAYTONA_API_URL and DAYTONA_API_KEY must be set")
@@ -30,16 +32,19 @@ async def test_daytona_deployment():
     print(f"Testing DaytonaDeployment with:")
     print(f"  API URL: {api_url}")
     print(f"  API Key: {api_key[:20]}...")
+    print(f"  Image: {image}")
     print()
 
     # Create deployment with self-hosted URL
+    # For remote environments, use python:3.11-slim and let swerex install itself
+    # For local docker compose, use registry:6000/swerex-python:3.11 (pre-built image)
     deployment = DaytonaDeployment(
-        image="registry:6000/swerex-test:latest",
+        image=image,
         api_url=api_url,
         api_key=api_key,
         port=8000,
         container_timeout=60 * 15,
-        runtime_timeout=30,  # Timeout for runtime to start
+        runtime_timeout=180,  # Increased timeout for server startup
     )
 
     try:

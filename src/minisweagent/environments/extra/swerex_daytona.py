@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import platform
 from typing import Any
 
 from pydantic import BaseModel
@@ -122,7 +123,7 @@ class SwerexDaytonaEnvironment:
             )
 
     def get_template_vars(self, **kwargs) -> dict[str, Any]:
-        return recursive_merge(self.config.model_dump(), kwargs)
+        return recursive_merge(self.config.model_dump(), platform.uname()._asdict(), kwargs)
 
     def serialize(self) -> dict:
         return {
