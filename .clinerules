@@ -9,256 +9,176 @@
 **
 
 ## 목표
+
 mini-swe-agent에 swerex의 `DaytonaDeployment`를 활용한 `SwerexDaytonaEnvironment` 추가
 
 ## 환경 정보
+
 - **Daytona Server**: v0.136.0 (Self-hosted)
-- **Daytona Client SDK**: v0.136.0
+- **Daytona client SDK**: v0.136.0
 - **swerex**: git submodule (수정 가능)
 - **LLM**: 로컬 Docker litellm 서버 (포트 5006)
 - **모델**: `gauss2-37b`
 
 ## 환경변수
-```
-DAYTONA_API_URL="http://localhost:3000/api"
-DAYTONA_API_KEY="dtn_..."
-```
 
-## 진행상황
+| 파일 | 용도 | API URL |
+|------|------|---------|
+| `.local.env` | 로컬 Docker Compose 환경 | `http://localhost:3000/api` |
+| `.ec2.env` | EC2 Docker Compose 환경 | `https://hjn-daytona.dev-do.com:3000/api` |
+| `.eks.env` | EKS Kubernetes 환경 | `https://hjn-exenv.datapharos.com/api` |
 
-### Phase 1: 환경 구축
-- [x] `.clinerules` 파일 생성
-- [x] SWE-ReX git submodule 추가
-- [x] Daytona git submodule 추가 (v0.136.0)
-- [x] swerex editable install
-- [x] daytona-sdk v0.136.0 설치
-
-### Phase 2: 분석
-- [x] daytona v0.136.0 API 분석
-- [x] swerex와 daytona API 차이점 분석
-
-### Phase 3: swerex 수정
-- [x] `DaytonaDeploymentConfig`에 `api_url` 추가
-- [x] `DaytonaDeployment._init_daytona()` 수정
-
-### Phase 4: mini-swe-agent 구현
-- [x] `swerex_daytona.py` 생성
-- [x] `__init__.py`에 등록
-
-### Phase 5: 검증
-- [ ] 단위 테스트 (Mock)
-- [x] 통합 테스트 (실제 서버) - ✅ 성공!
-- [x] mini CLI 동작 확인 - ✅ 성공!
-
-## 발견사항 및 업데이트
-
-### 2026-04-10 (갱신)
-- swerex의 `DaytonaDeployment`는 `target` 필드로 region(us, eu 등) 지정
-- Self-hosted URL 지원을 위해 `api_url` 필드 추가 필요
-- daytona-sdk v0.136.0과 swerex v1.4.0 간 API 차이 가능성 있음
-
-### 2026-04-10 (계획 수정)
-**계획 변경 사유:**
-swerex repo의 마지막 릴리즈(v1.4.0, 25년 8월)가 나온 지 시간이 꽤 되었기 때문에,
-swerex가 daytona에서 잘 실행되는지를 먼저 확인하는 게 우선임.
-그렇지 않고 mini-swe-agent가 잘 돌아가는지를 한 번에 검증하려고 하면
-문제가 발생했을 때 swerex 문제인지 SwerexDaytonaEnvironment 문제인지 구별하기 어려움.
-
-**수정된 계획:**
-1. swerex + daytona 동작을 먼저 확인 (DaytonaDeployment 직접 테스트)
-2. 그 뒤에 SwerexDaytonaEnvironment 개발과 검증 진행
-
-### Phase 5: 검증 (수정됨)
-- [x] swerex DaytonaDeployment 직접 테스트 (우선) - 504 Gateway Timeout 에러 발생
-- [ ] 에러 원인 분석 및 수정
-- [ ] 단위 테스트 (Mock)
-- [ ] 통합 테스트 (실제 서버)
-- [ ] mini CLI 동작 확인
-
-### 2026-04-10 (테스트 결과)
-**DaytonaDeployment 테스트 결과:**
-- ✅ Daytona sandbox 생성 성공: `f754be68-7ba1-4c01-8853-85c3f445c193`
-- ❌ SWE Rex 서버 시작 실패: `504 Gateway Time-out`
-
-**에러 분석:**
-- `execute_session_command` 호출 시 nginx 게이트웨이에서 504 에러 발생
-- 원인 추정: swerex의 `_get_command()`가 생성하는 명령이 너무 복잡/길어서 타임아웃
-- 명령 구조: `timeout 900s bash -c 'swerex-server ... || ( apt-get update -y && apt-get install pipx -y && ... )'`
-
-**다음 단계:**
-1. `_get_command()` 간소화 검토
-2. 혹은 이미지에 swerex 미리 설치된 이미지 사용
-
-### 2026-04-13 (계획 재수정)
-**계획 변경 사유:**
-remote daytona 서버에서 504 타임아웃 문제가 발생하여, 로컬 docker compose로 배포한 daytona를 사용하기로 결정.
-
-**새로운 계획:**
-1. 로컬 머신에 docker compose로 배포한 daytona 사용 (http://localhost:3000/api)
-2. runner 서버 내부에 접속하여 샌드박스 컨테이너 확인 가능 (docker-in-docker)
-3. 샌드박스 내부에서 swerex 서버 실행이 정상적으로 되는지부터 확인
-4. 정상 동작 확인 후 DaytonaDeployment, SwerexDaytonaEnvironment 순차 검증
-
-### Phase 5: 검증 (2026-04-14 완료)
-- [x] 로컬 Daytona 환경 확인 (docker compose 실행 확인)
-- [x] 샌드박스 내부 swerex 서버 실행 테스트 (runner 서버 접속)
-- [x] DaytonaDeployment 테스트 (로컬) - ✅ 성공!
-- [x] SwerexDaytonaEnvironment 통합 테스트 - ✅ 성공!
-- [x] mini CLI 동작 확인 - ✅ 성공! (환경 초기화 완료, 모델 설정 필요)
-
-### 2026-04-13 (최종 성공!)
-**통합 테스트 성공:**
-- ✅ Sandbox 생성 성공
-- ✅ swerex 서버 시작 성공 (0.55초)
-- ✅ 명령 실행 성공 (echo, ls)
-- ✅ Sandbox 삭제 성공
-
-**구현 내용:**
-1. `RemoteRuntimeConfig`에 `auth_header` 및 `extra_headers` 필드 추가
-2. `RemoteRuntime`에서 다중 인증 헤더 지원
-3. `DaytonaDeployment`에서 이중 인증 구현:
-   - `X-Daytona-Preview-Token`: Proxy 인증용
-   - `X-API-Key`: swerex 서버 인증용
-
-### 2026-04-13 (Docker Pull Rate Limit 디버깅)
-**새로운 문제 발생:**
-- Docker Hub pull rate limit 문제 발생
-- 사내 네트워크 환경에서 Docker Hub 개인 계정 credential 미설정 시
-  회사 공통 트래픽에 docker pull 요청이 집계되어 rate limit 도달
-
-**디버깅 진행:**
-1. `getSourceRegistriesForDockerfile()` 함수에 로그 추가
-2. API 서버 빌드 및 재배포
-3. 로그 확인 결과:
-   - ✅ Docker Hub credential 정상 조회 (`hasPassword=true`)
-   - ✅ `Default Docker Hub registry: id=..., name=internal docker.io, url=docker.io`
-   - ✅ Sandbox 생성 성공 (`FROM python:3.11-slim`)
-
-**해결된 문제:**
-1. ✅ Docker Hub credential이 PostgreSQL에서 정상적으로 조회됨
-2. ✅ Sandbox 생성 시 credential이 Runner로 전달됨
-
-**남은 문제:**
-- ❌ Proxy 서버 OAuth 인증 필요
-  - Preview URL을 통한 swerex 서버 접근 시 OAuth 인증 리다이렉트 발생
-  - `X-Daytona-Preview-Token` 헤더만으로는 인증 부족
-  - dex/auth OAuth 인증이 필요함
-
-**다음 단계:**
-1. swerex가 미리 설치된 Docker 이미지 빌드 또는 runtime_timeout 증가
-2. SwerexDaytonaEnvironment 통합 테스트
-3. mini CLI 동작 확인
-
-### 2026-04-13 (API-Runner 인증 우회 구현) - ❌ 잘못된 접근, 롤백 완료
-**문제점 발견 (2026-04-14):**
-- Runner API는 외부에 직접 노출되지 않음
-- 로컬 docker compose 환경은 예외적으로 runner endpoint가 접근 가능한 상태
-- 실제 프로덕션 환경에서는 API 서버, Proxy 서버, SSH 서버 API만 노출됨
-- Runner API 직접 접근은 **잘못된 접근 방식**이며 프로덕션에서 사용 불가
-
-**롤백 완료 (2026-04-14):**
-1. ✅ `DaytonaDeploymentConfig`에서 `runner_url`, `runner_api_key` 필드 제거
-2. ✅ `DaytonaDeployment`에서 Runner API 직접 호출 메서드 제거
-3. ✅ `SwerexDaytonaEnvironmentConfig`에서 `runner_url`, `runner_api_key` 필드 제거
-
-### 2026-04-14 (OAuth 인증 문제 발견)
-**테스트 결과:**
-1. ✅ SDK를 통한 sandbox 생성, 세션 생성, 명령 실행 모두 정상 작동
-2. ✅ swerex 서버 실행 성공 (`run_async=True`로 실행)
-3. ✅ Preview URL 획득 성공
-4. ❌ Proxy 서버를 통한 swerex 접근 시 OAuth 인증 리다이렉트 발생
-
-**문제 원인:**
-- Daytona proxy 서버는 OAuth 인증(dex)을 요구
-- `X-Daytona-Preview-Token` 헤더만으로는 인증이 부족
-- curl 요청 시 `localhost:5556/dex/auth`로 리다이렉트됨
-
-**해결 방안:**
-1. Proxy 서버 설정에서 OAuth 비활성화 또는 token-only 인증 지원 여부 확인
-2. OAuth 토큰 획득 로직을 SDK 또는 swerex에 추가
-3. API Key 기반 인증 등 다른 인증 방식 확인
-
-**테스트 코드:**
-```python
-# SDK를 통한 명령 실행은 정상 작동
-from daytona import AsyncDaytona, DaytonaConfig, SessionExecuteRequest, CreateSandboxFromImageParams
-config = DaytonaConfig(api_url='http://localhost:3000/api', api_key='dtn_...')
-daytona = AsyncDaytona(config)
-sandbox = await daytona.create(params=CreateSandboxFromImageParams(image='python:3.12'))
-await sandbox.process.create_session(session_id)
-await sandbox.process.execute_session_command(session_id, SessionExecuteRequest(command='echo test', run_async=True))
-```
-
-### 2026-04-14 (Preview → Polling 방식 변경 계획)
-**변경 사유:**
-- Preview 기능이 OAuth 인증 문제로 정상 동작하지 않을 수 있음
-- start() 메소드는 swerex 서버가 정상 실행되었는지만 확인하면 됨
-- polling 방식이 더 안정적이고 검증된 접근 방식
-
-**변경 내용:**
-1. Preview URL 대신 sandbox 내부에서 직접 서버 상태 확인
-2. `runAsync=True`로 swerex 서버 실행 후, 명령 상태 polling
-3. sandbox 내부에서 `curl http://localhost:8000/health`로 서버 준비 확인
-4. 서버가 준비되면 RemoteRuntime 연결 (localhost:8000 사용)
-
-**구현 방식:**
-```python
-# start() 메소드 변경
-async def start(self):
-    # 1. sandbox 생성
-    # 2. swerex 서버 실행 (runAsync=True)
-    # 3. 서버 상태 polling (curl http://localhost:8000/health)
-    # 4. RemoteRuntime 연결 (host=http://localhost:8000)
-```
-
-### 2026-04-13 (swerex 이미지 빌드 계획)
-**다음 단계:**
-1. Dockerfile.swerex로 swerex가 설치된 이미지 빌드
-2. 로컬 Registry (registry:6000)에 push
-3. 테스트 스크립트에서 이미지명 변경
-4. 통합 테스트 진행
-
-**이미지 빌드 명령어:**
+**사용법:**
 ```bash
-# 이미지 빌드
-docker build -t registry:6000/swerex-python:3.11 -f Dockerfile.swerex .
-
-# Registry에 push
-docker push registry:6000/swerex-python:3.11
+cp .local.env .env  # 또는 .ec2.env, .eks.env
 ```
-
-## 검증 명령어
-```bash
-# 로컬 Docker Compose Daytona 환경에서 테스트 (runner_url 없이 API만 사용)
-mini -c mini.yaml \
-     -c environment.image="registry:6000/swerex-python:3.11" \
-     --environment-class swerex_daytona \
-     -m "openai/gauss2-37b" \
-     -t "Create hello.txt with 'Hello Daytona'" \
-     --yolo
-```
-
-**참고:** API-Runner 인증 문제가 해결되지 않은 상태에서는 프로덕션 환경에서 사용 불가
 
 ## 구현 완료 사항
 
 ### 1. swerex 수정
-- `RemoteRuntimeConfig`: `auth_header`, `extra_headers` 필드 추가 ✅
-- `RemoteRuntime`: 다중 인증 헤더 지원 ✅
-- `DaytonaDeploymentConfig`: `api_url` 필드 추가 ✅
-- `DaytonaDeployment`:
-  - Self-hosted URL 지원 (`api_url`) ✅
-  - 이중 인증 구현 (X-Daytona-Preview-Token + X-API-Key) ✅
-- `DaytonaDeploymentConfig`: `runner_url`, `runner_api_key` 필드 ❌ (롤백 필요)
-- Direct Runner API 액세스 ❌ (롤백 필요 - 프로덕션에서 사용 불가)
+
+- `DaytonaRuntime`: SDK 기반 Runtime 구현 (`swerex/runtime/daytona.py`)
+- `DaytonaDeployment`: Self-hosted URL 지원, SDK 기반 health check
 
 ### 2. mini-swe-agent 구현
-- `SwerexDaytonaEnvironment`: Daytona 샌드박스 환경 클래스 ✅
-- `SwerexDaytonaEnvironmentConfig`: 환경 설정 (이미지, 타임아웃, 인증 등) ✅
-- `__init__.py`: swerex_daytona 환경 등록 ✅
-- `runner_url`, `runner_api_key` 설정 ❌ (롤백 필요)
+
+- `SwerexDaytonaEnvironment`: Daytona 샌드박스 환경 클래스
+- `SwerexDaytonaEnvironmentConfig`: 환경 설정
 
 ### 3. Docker 이미지
-- `Dockerfile.swerex`: swerex가 설치된 Python 3.11 이미지
-- 로컬 Registry (registry:6000)에 push 완료
 
+- `Dockerfile.swerex`: swerex가 설치된 Python 3.11 이미지
+
+---
+
+## 핵심 기술 정보
+
+### swerex 인증 방식
+
+**문제:** swerex 서버에 health check 요청 시 401 Unauthorized 에러 발생
+
+**원인 분석:** swerex는 `Authorization: Bearer` 헤더가 아닌 `X-API-Key` 헤더를 사용
+
+**해결:** health check 요청에 `X-API-Key` 헤더 추가
+```python
+req.add_header('X-API-Key', auth_token)
+```
+
+**추가로 확인된 사항:** swerex의 health check 엔드포인트는 `/health`가 아닌 `/is_alive`임
+
+---
+
+### 세션 관리 (별도 세션 사용)
+
+**문제:** 같은 세션에서 실행 중인 비동기 명령이 있으면 다른 명령 실행이 차단됨
+
+**현상:** swerex 서버 실행(`run_async=True`) 후 같은 세션에서 health check 요청 시 응답 없음
+
+**원인 분석:** Daytona SDK의 세션 관리 방식에서 하나의 세션에 실행 중인 비동기 명령이 있으면, 해당 명령이 완료될 때까지 다른 명령 실행이 차단됨
+
+**해결:** 용도별 별도 세션 사용
+- `server-session`: swerex 서버 실행용 (run_async=True로 계속 실행 중)
+- `health-session`: health check용 (동기 실행으로 즉시 결과 확인)
+- `runtime-session`: SDK 기반 API 호출용
+
+---
+
+### Shell Escaping 문제
+
+**문제:** 복잡한 JSON payload를 shell 명령어로 전달 시 quote escaping 오류 발생
+
+**현상:** swerex API 호출을 위한 Python 스크립트가 shell을 통해 전달될 때 따옴표, 이스케이프 문자가 깨짐
+
+**해결:** Python 스크립트를 base64로 인코딩하여 전송
+```python
+script_b64 = base64.b64encode(script_content.encode()).decode()
+python_cmd = f"echo '{script_b64}' | base64 -d | python"
+```
+
+---
+
+## 문제 해결 히스토리
+
+### [해결] Preview URL OAuth 인증 문제 (2026-04-15)
+
+**문제 상황:**
+- Preview URL을 통한 swerex 서버 접근 시 dex OAuth 인증 페이지로 리다이렉트
+- 에러: `200, message='Attempt to decode JSON with unexpected mimetype: text/html; charset=utf-8'`
+- URL: `https://dex.hjn-exenv.datapharos.com/dex/auth/local/login?back=&state=...`
+
+**원인 분석:**
+- `X-Daytona-Preview-Token` 헤더만으로는 Proxy 서버 인증이 부족
+- Proxy 서버가 dex OAuth 인증을 요구
+- RemoteRuntime의 HTTP 요청이 OAuth 로그인 페이지로 리다이렉트됨
+
+**RemoteRuntime의 한계점:**
+- HTTP 기반 통신만 지원: RemoteRuntime은 HTTP 요청을 통해 swerex API를 호출
+- Preview URL 의존: sandbox 내부 서비스 접근을 위해 Preview URL 필수 사용
+- OAuth 인증 미지원: HTTP 요청 시 OAuth 인증 플로우를 처리할 수 없음
+
+```
+RemoteRuntime → HTTP 요청 → Preview URL → Proxy 서버 (OAuth 인증 요구) → 리다이렉트 → 실패
+```
+
+**해결 방법:**
+
+Preview URL 방식을 포기하고, **SDK 명령 실행 방식으로 아키텍처를 변경**
+
+**변경 전:**
+```
+클라이언트 → Preview URL (OAuth 문제) → Sandbox (swerex)
+```
+
+**변경 후:**
+```
+클라이언트 → Daytona API → Sandbox 내부 Python 스크립트 → swerex (localhost:8000)
+```
+
+**DaytonaRuntime의 장점:**
+1. OAuth 문제 완전히 우회: Preview URL을 사용하지 않으므로 OAuth 인증 불필요
+2. SDK 인증만으로 충분: `DAYTONA_API_KEY`만 있으면 sandbox 내부 명령 실행 가능
+3. 로컬/리모트 환경 모두 동작: 환경에 관계없이 동일한 방식으로 동작
+
+**구현 내용:**
+- `DaytonaRuntime` 클래스 신규 구현 (`swerex/runtime/daytona.py`)
+- `DaytonaDeployment`에서 `RemoteRuntime` → `DaytonaRuntime`으로 변경
+
+---
+
+### [주의] API-Runner 직접 접근 방식 (롤백됨, 2026-04-14)
+
+**시도한 방법:**
+- Runner API에 직접 접근하여 swerex 서버 상태 확인 시도
+- `runner_url`, `runner_api_key` 필드 추가
+
+**문제점 발견:**
+- Runner API는 외부에 직접 노출되지 않음
+- 로컬 docker compose 환경은 예외적으로 runner endpoint가 접근 가능한 상태
+- 실제 프로덕션 환경(EKS)에서는 API 서버, Proxy 서버, SSH 서버 API만 노출됨
+
+**조치:**
+- Runner API 직접 호출 방식은 롤백됨
+- `DaytonaDeploymentConfig`에서 `runner_url`, `runner_api_key` 필드 제거
+- **프로덕션에서 사용 불가**하므로 유사한 접근 반복 금지
+
+---
+
+## 검증 명령어
+
+```bash
+# 로컬 환경
+cp .local.env .env
+python test_daytona_deployment.py
+
+# EKS 환경
+cp .eks.env .env
+python test_daytona_deployment.py
+```
+
+---
+
+## 진행상황
+
+- [x] Phase 1-4: 환경 구축, 분석, swerex 수정, mini-swe-agent 구현
+- [x] Phase 5-11: 검증 및 SDK 기반 Runtime 구현
+- [ ] 단위 테스트 (Mock)

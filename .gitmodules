@@ -1,9 +1,6 @@
 [submodule "swerex"]
 	path = swerex
 	url = git@github.sec.samsung.net:hj-noh/swerex.git
-[submodule "daytona"]
-	path = daytona
-	url = git@github.sec.samsung.net:HyperscaleData/daytona.git
 [submodule "./daytona"]
 	url = git@github.sec.samsung.net:HyperscaleData/daytona.git
 	branch = ec2-diff
