@@ -109,8 +109,10 @@ environment:
     PIP_PROGRESS_BAR: 'off'
     TQDM_DISABLE: '1'
 model:
+  cost_tracking: ignore_errors
   model_kwargs:
-    api_base: "http://localhost:5006"
+    api_base: "http://localhost:5006/v1"
+    api_key: "dummy-key"
     drop_params: true
   observation_template: |
     {%- if output.output | length < 10000 -%}
