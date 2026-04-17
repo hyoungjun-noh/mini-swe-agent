@@ -177,8 +177,79 @@ python test_daytona_deployment.py
 
 ---
 
+## Public Daytona 호환성 테스트 (2026-04-17)
+
+### 테스트 목적
+
+Public Daytona 서비스(`https://app.daytona.io`)와의 호환성을 검증하여, Self-hosted 환경뿐만 아니라 Public Daytona 환경에서도 정상 동작함을 확인한다.
+
+### 테스트 배경
+
+1. **이중 지원 필요성**: swerex의 `DaytonaDeployment`는 Self-hosted와 Public Daytona 모두 지원해야 함
+2. **인증 방식 차이**: 
+   - Self-hosted: `api_url` + `api_key` 직접 설정
+   - Public Daytona: `target` 리전명으로 API URL 자동 결정
+3. **Runtime 구조 차이**:
+   - Original (main branch): `RemoteRuntime` 사용, Preview URL 의존
+   - Modified (feat-support-daytona branch): `DaytonaRuntime` 사용, SDK 기반 명령 실행
+
+### 테스트 환경 (통제 변인)
+
+| 항목 | 값 |
+|------|------|
+| **Daytona Server** | Public Daytona (`https://app.daytona.io`) |
+| **API Key** | Personal API Key (User Account) |
+| **Image** | `ghcr.io/samsung-cnct/swerex:latest` |
+| **테스트 스크립트** | `test_daytona_deployment.py` |
+| **환경 파일** | `.public.env` |
+
+**독립 변수 (실험 변인):**
+
+| 조합 | SDK 버전 | swerex Branch | Runtime | Config 특징 |
+|------|----------|---------------|---------|-------------|
+| Test 1 | 0.136.0 | feat-support-daytona | DaytonaRuntime | `api_url` 필드 사용 |
+| Test 2 | 0.136.0 | main | RemoteRuntime | `target` 필드 사용 |
+| Test 3 | 0.167.0 | feat-support-daytona | DaytonaRuntime | `api_url` 필드 사용 |
+| Test 4 | 0.167.0 | main | RemoteRuntime | `target` 필드 사용 |
+
+### 테스트 결과
+
+| 테스트 | SDK 버전 | Branch | 결과 | 상세 |
+|--------|----------|--------|------|------|
+| Test 1 | 0.136.0 | feat-support-daytona | ✅ PASS | Sandbox 생성, swerex 실행, health check 모두 성공 |
+| Test 2 | 0.136.0 | main | ❌ FAIL | `Invalid API key` - `api_url` 필드 미지원으로 인한 인증 실패 |
+| Test 3 | 0.167.0 | feat-support-daytona | ✅ PASS | Sandbox 생성, swerex 실행, health check 모두 성공 |
+| Test 4 | 0.167.0 | main | ❌ FAIL | `swerex-remote: command not found` - Sandbox 생성됐으나 runtime 초기화 타임아웃 |
+
+### 결과 분석
+
+**Modified (feat-support-daytona) 성공 요인:**
+1. `api_url` 필드로 Public Daytona API URL 직접 지정 가능
+2. `DaytonaRuntime`이 SDK 기반으로 명령 실행하여 OAuth 문제 우회
+3. SDK 버전 0.136.0, 0.167.0 모두 호환
+
+**Original (main) 실패 원인:**
+
+| 원인 | Test 2 | Test 4 |
+|------|--------|--------|
+| `api_url` 미지원 | ✅ | - |
+| Preview URL OAuth 문제 | - | ✅ (추정) |
+| Runtime 초기화 실패 | - | ✅ |
+
+- **Test 2**: `target` 필드만 존재하여 Public Daytona API URL 설정 불가. `api_url` 필드가 없어 인증 실패
+- **Test 4**: Sandbox 생성은 성공했으나, `RemoteRuntime`의 Preview URL 접근 시 OAuth 인증 문제로 swerex 서버 접근 실패. `swerex-remote` 명령 실행 불가로 timeout 발생
+
+### 결론
+
+1. **Modified (feat-support-daytona) 브랜치 필수**: Public Daytona 사용 시 `api_url` 필드 지원과 `DaytonaRuntime` 사용이 필요
+2. **SDK 버전 호환성**: 0.136.0과 0.167.0 모두 정상 동작
+3. **Original 브랜치 한계**: Public Daytona 환경에서 `RemoteRuntime` + Preview URL 방식은 OAuth 문제로 사용 불가
+
+---
+
 ## 진행상황
 
 - [x] Phase 1-4: 환경 구축, 분석, swerex 수정, mini-swe-agent 구현
 - [x] Phase 5-11: 검증 및 SDK 기반 Runtime 구현
+- [x] Public Daytona 호환성 테스트 완료
 - [ ] 단위 테스트 (Mock)
