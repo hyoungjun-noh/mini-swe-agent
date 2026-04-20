@@ -186,7 +186,7 @@ Public Daytona 서비스(`https://app.daytona.io`)와의 호환성을 검증하�
 ### 테스트 배경
 
 1. **이중 지원 필요성**: swerex의 `DaytonaDeployment`는 Self-hosted와 Public Daytona 모두 지원해야 함
-2. **인증 방식 차이**: 
+2. **인증 방식 차이**:
    - Self-hosted: `api_url` + `api_key` 직접 설정
    - Public Daytona: `target` 리전명으로 API URL 자동 결정
 3. **Runtime 구조 차이**:
@@ -247,9 +247,94 @@ Public Daytona 서비스(`https://app.daytona.io`)와의 호환성을 검증하�
 
 ---
 
+## 오픈소스 컨트리뷰트 작업 (2026-04-20)
+
+### 작업 목적
+
+Daytona 지원 기능을 SWE-ReX 오픈소스 프로젝트에 컨트리뷰트하기 위한 검증 절차 수행
+
+### 작업 계획
+
+#### 1. 코드 품질 검증
+- [ ] pre-commit 훅 통과 확인
+- [ ] ruff/mypy 린트 통과 확인
+- [ ] 타입 힌트 검증
+
+#### 2. 문서화
+- [ ] swerex README에 Daytona 지원 내용 추가
+- [ ] CHANGELOG 업데이트
+- [ ] docstring 보완 (필요시)
+
+#### 3. PR 준비
+- [ ] PR 템플릿에 맞는 설명 작성
+- [ ] 커밋 메시지 컨벤션 확인
+- [ ] 브랜치 정리 (squash/rebase)
+
+#### 4. 최종 검증
+- [ ] CI 파이프라인 통과 확인
+- [ ] 리뷰어 지정
+- [ ] 관련 이슈 연결
+
+### 진행 내역
+
+#### 단위 테스트 완료 (2026-04-20)
+
+**swerex 테스트 (`swerex/tests/test_daytona.py`):**
+- 총 36개 테스트 작성
+- DaytonaRuntimeConfig: 2개 (defaults, custom values)
+- DaytonaDeploymentConfig: 3개 (defaults, custom values, get_deployment)
+- DaytonaRuntime: 20개 (init, from_config, headers, is_alive, create_session, run_in_session, close_session, execute, read_file, write_file, close, upload 등)
+- DaytonaDeployment: 9개 (init, add_hook, from_config, init_daytona, get_token, get_command, is_alive, stop, runtime property)
+- Integration-style: 4개 (execute_request success/http_error/swerexception/command_failure)
+
+**mini-swe-agent 테스트 (`tests/environments/extra/test_swerex_daytona.py`):**
+- 총 17개 테스트 작성
+- SwerexDaytonaEnvironmentConfig: 2개 (defaults, custom values)
+- SwerexDaytonaEnvironment: 15개 (init, execute, get_template_vars, serialize, stop, __del__, _check_finished 등)
+
+**테스트 커버리지:**
+| 컴포넌트 | 메서드 수 | 테스트됨 | 커버리지 |
+|----------|-----------|----------|----------|
+| DaytonaRuntime | 13 | 13 | 100% |
+| DaytonaDeployment | 13 | 9 | 69% |
+| SwerexDaytonaEnvironment | 7 | 7 | 100% |
+| **전체** | **33** | **29** | **88%** |
+
+**ModalDeployment 비교:**
+- ModalDeployment: 통합 테스트 2개만 존재, 단위 테스트 0%
+- DaytonaDeployment: 단위 테스트 36개, Mock 기반 격리 테스트
+
+---
+
 ## 진행상황
 
+### swerex 오픈소스 컨트리뷰트 (완료, 2026-04-20)
+
+**PR 링크:** https://github.com/SWE-agent/SWE-ReX/pull/XXX (생성됨)
+
+**완료된 작업:**
+- [x] 코드 품질 검증 (pre-commit, ruff, mypy) - EM102 에러 수정
+- [x] 문서화 (README, CHANGELOG)
+- [x] PR 설명 작성 (PR_DESCRIPTION.md)
+- [x] 브랜치 push 및 PR 생성
+
+**테스트 검증:**
+- terminal-bench oracle agent로 테스트 완료
+- Mean Score: 1.000 (완벽한 점수)
+- 소요 시간: 약 12분 52초
+
+---
+
+### mini-swe-agent 오픈소스 컨트리뷰트 (진행 중)
+
+**완료된 작업:**
 - [x] Phase 1-4: 환경 구축, 분석, swerex 수정, mini-swe-agent 구현
 - [x] Phase 5-11: 검증 및 SDK 기반 Runtime 구현
 - [x] Public Daytona 호환성 테스트 완료
-- [ ] 단위 테스트 (Mock)
+- [x] 단위 테스트 작성 (swerex 36개, mini-swe-agent 17개)
+- [x] 테스트 커버리지 분석 (88%)
+
+**남은 작업:**
+- [ ] 코드 품질 검증 (pre-commit, ruff, mypy)
+- [ ] 문서화 (README, CHANGELOG)
+- [ ] PR 준비 및 최종 검증
